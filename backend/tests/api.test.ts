@@ -164,6 +164,7 @@ import { POST as postAdvance } from "@/app/api/orders/[reference]/advance/route"
 import { POST as postHold } from "@/app/api/orders/[reference]/hold/route";
 import { POST as postRelease } from "@/app/api/orders/[reference]/release/route";
 import { POST as postCustomerStatus } from "@/app/api/customer/status/route";
+import { GET as getToday } from "@/app/api/today/route";
 
 const TEST_API_KEY = "unit-test-secret-key";
 
@@ -250,6 +251,10 @@ describe("backend API route handlers", () => {
             })
           )
         ).status
+      ).toBe(401);
+
+      expect(
+        (await getToday(new Request("http://localhost:3001/api/today", { headers: authHeaders(badKey) }))).status
       ).toBe(401);
     }
 
@@ -420,5 +425,34 @@ describe("backend API route handlers", () => {
     expect(unknownRefRes.status).toBe(404);
     expect(wrongEmailRes.status).toBe(404);
     expect(await unknownRefRes.json()).toEqual(await wrongEmailRes.json());
+  });
+
+  it("returns Today's 10 ranked orders with one-line pick reasons from GET /api/today", async () => {
+    const res = await getToday(
+      new Request("http://localhost:3001/api/today", { headers: authHeaders() })
+    );
+    expect(res.status).toBe(200);
+
+    const body = (await res.json()) as {
+      today: string;
+      orders: Array<{ rank: number; reference: string; pickReason: string }>;
+    };
+
+    expect(body.today).toBe("2027-01-11");
+    expect(body.orders.map((o) => o.reference)).toEqual([
+      "PT-1009",
+      "PT-1001",
+      "PT-1010",
+      "PT-1012",
+      "PT-1002",
+      "PT-1003",
+      "PT-1007",
+      "PT-1008",
+      "PT-1011",
+      "PT-1006",
+    ]);
+    expect(body.orders[0].rank).toBe(1);
+    expect(body.orders[0].pickReason).toBe("Late: was due 6 Jan · On hold");
+    expect(body.orders[6].pickReason).toBe("Customer needs it on 12 Jan");
   });
 });
