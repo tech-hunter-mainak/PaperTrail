@@ -1,5 +1,11 @@
 import { NextResponse } from "next/server";
-import { errorResponse, jsonResponse, parseJsonBody, requireApiKey } from "@/lib/auth";
+import {
+  errorResponse,
+  handleApiError,
+  jsonResponse,
+  parseJsonBody,
+  requireApiKey,
+} from "@/lib/auth";
 import { getAppToday } from "@/lib/dates";
 import { mutateOrderStage } from "@/lib/orders-service";
 
@@ -19,19 +25,23 @@ export async function POST(request: Request, context: RouteContext): Promise<Nex
   }
 
   const { reference } = await context.params;
-  const today = getAppToday();
 
-  const outcome = await mutateOrderStage({
-    rawReference: reference,
-    action: "ADVANCE",
-    actorName: parsed.data.actorName,
-    expectedStage: parsed.data.expectedStage,
-    today,
-  });
+  try {
+    const today = getAppToday();
+    const outcome = await mutateOrderStage({
+      rawReference: reference,
+      action: "ADVANCE",
+      actorName: parsed.data.actorName,
+      expectedStage: parsed.data.expectedStage,
+      today,
+    });
 
-  if (!outcome.ok) {
-    return errorResponse(outcome.status, outcome.code, outcome.message);
+    if (!outcome.ok) {
+      return errorResponse(outcome.status, outcome.code, outcome.message);
+    }
+
+    return jsonResponse({ today, order: outcome.order });
+  } catch (error) {
+    return handleApiError(error);
   }
-
-  return jsonResponse({ today, order: outcome.order });
 }

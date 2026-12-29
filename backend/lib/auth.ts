@@ -68,3 +68,43 @@ export async function parseJsonBody(
     };
   }
 }
+
+export function handleApiError(
+  error: unknown,
+  options: { publicEndpoint?: boolean } = {}
+): NextResponse {
+  console.error("[PaperTrail API error]", error);
+
+  if (options.publicEndpoint) {
+    return errorResponse(
+      503,
+      "SERVICE_UNAVAILABLE",
+      "Order status lookup is temporarily unavailable. Please try again shortly."
+    );
+  }
+
+  const rawMessage = error instanceof Error ? error.message : String(error);
+
+  if (
+    rawMessage.includes("Can't reach database server") ||
+    rawMessage.includes("ECONNREFUSED") ||
+    rawMessage.includes("Connection terminated") ||
+    rawMessage.includes("DATABASE_URL")
+  ) {
+    return errorResponse(
+      503,
+      "DATABASE_UNAVAILABLE",
+      "Cannot reach the PostgreSQL database. Start Docker Desktop and run `pnpm --dir backend run setup`, or update DATABASE_URL in backend/.env."
+    );
+  }
+
+  if (rawMessage.includes("does not exist in the current database")) {
+    return errorResponse(
+      503,
+      "DATABASE_NOT_MIGRATED",
+      "Database tables are missing. Run `pnpm --dir backend run db:migrate` and `pnpm --dir backend run db:seed`."
+    );
+  }
+
+  return errorResponse(500, "INTERNAL_ERROR", "An unexpected server error occurred.");
+}

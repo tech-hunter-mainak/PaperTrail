@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { errorResponse, jsonResponse, requireApiKey } from "@/lib/auth";
+import { errorResponse, handleApiError, jsonResponse, requireApiKey } from "@/lib/auth";
 import { getAppToday } from "@/lib/dates";
 import { getDb } from "@/lib/db";
 import { toOrderRecord } from "@/lib/orders-service";
@@ -29,22 +29,26 @@ export async function GET(request: Request): Promise<NextResponse> {
     );
   }
 
-  const today = getAppToday();
-  const db = getDb();
-  const rows = await db.order.findMany({
-    orderBy: { reference: "asc" },
-  });
+  try {
+    const today = getAppToday();
+    const db = getDb();
+    const rows = await db.order.findMany({
+      orderBy: { reference: "asc" },
+    });
 
-  // Enrich across all orders first so duplicate warnings stay accurate when filters are active
-  let orders = enrichOrders(rows.map(toOrderRecord), today);
+    // Enrich across all orders first so duplicate warnings stay accurate when filters are active
+    let orders = enrichOrders(rows.map(toOrderRecord), today);
 
-  if (rawStage) {
-    orders = orders.filter((order) => order.stage === rawStage);
+    if (rawStage) {
+      orders = orders.filter((order) => order.stage === rawStage);
+    }
+
+    if (rawFlag) {
+      orders = orders.filter((order) => order.flag === rawFlag);
+    }
+
+    return jsonResponse({ today, orders });
+  } catch (error) {
+    return handleApiError(error);
   }
-
-  if (rawFlag) {
-    orders = orders.filter((order) => order.flag === rawFlag);
-  }
-
-  return jsonResponse({ today, orders });
 }

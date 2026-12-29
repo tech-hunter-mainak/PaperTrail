@@ -113,7 +113,18 @@ function main(): void {
   assertLocalDatabaseUrl("DATABASE_URL", backendEnv.DATABASE_URL);
   assertLocalDatabaseUrl("DIRECT_URL", backendEnv.DIRECT_URL);
 
-  console.log("4. Starting local Supabase...");
+  console.log("4. Checking Docker daemon and starting local Supabase...");
+  const dockerCheck = spawnSync("docker", ["info"], {
+    cwd: backendDir,
+    stdio: "ignore",
+    shell: isWindows,
+  });
+  if (dockerCheck.status !== 0) {
+    console.error(
+      "Error: Docker Desktop is not running. Start Docker Desktop, wait until its engine is ready, and re-run `pnpm --dir backend run setup`."
+    );
+    process.exit(1);
+  }
   run("pnpm", ["dlx", "supabase", "start"], backendDir);
 
   console.log("5. Generating Prisma client and running migrations...");

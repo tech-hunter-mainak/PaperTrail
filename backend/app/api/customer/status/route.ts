@@ -1,5 +1,11 @@
 import { NextResponse } from "next/server";
-import { errorResponse, jsonResponse, parseJsonBody, requireApiKey } from "@/lib/auth";
+import {
+  errorResponse,
+  handleApiError,
+  jsonResponse,
+  parseJsonBody,
+  requireApiKey,
+} from "@/lib/auth";
 import { getDb } from "@/lib/db";
 import { buildCustomerStatus, normaliseEmail, normaliseReference } from "@/lib/rules";
 
@@ -35,14 +41,18 @@ export async function POST(request: Request): Promise<NextResponse> {
   const reference = normaliseReference(rawReference);
   const email = normaliseEmail(rawEmail);
 
-  const db = getDb();
-  const order = await db.order.findUnique({
-    where: { reference },
-  });
+  try {
+    const db = getDb();
+    const order = await db.order.findUnique({
+      where: { reference },
+    });
 
-  if (!order || normaliseEmail(order.email) !== email) {
-    return CUSTOMER_NOT_FOUND();
+    if (!order || normaliseEmail(order.email) !== email) {
+      return CUSTOMER_NOT_FOUND();
+    }
+
+    return jsonResponse(buildCustomerStatus(order));
+  } catch (error) {
+    return handleApiError(error, { publicEndpoint: true });
   }
-
-  return jsonResponse(buildCustomerStatus(order));
 }

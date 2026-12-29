@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { errorResponse, jsonResponse, requireApiKey } from "@/lib/auth";
+import { errorResponse, handleApiError, jsonResponse, requireApiKey } from "@/lib/auth";
 import { getAppToday } from "@/lib/dates";
 import { getOrderDetailByReference } from "@/lib/orders-service";
 import { normaliseReference } from "@/lib/rules";
@@ -20,11 +20,15 @@ export async function GET(request: Request, context: RouteContext): Promise<Next
     return errorResponse(400, "INVALID_INPUT", "Order reference is required.");
   }
 
-  const today = getAppToday();
-  const order = await getOrderDetailByReference(normalised, today);
-  if (!order) {
-    return errorResponse(404, "NOT_FOUND", `Order ${normalised} was not found.`);
-  }
+  try {
+    const today = getAppToday();
+    const order = await getOrderDetailByReference(normalised, today);
+    if (!order) {
+      return errorResponse(404, "NOT_FOUND", `Order ${normalised} was not found.`);
+    }
 
-  return jsonResponse({ today, order });
+    return jsonResponse({ today, order });
+  } catch (error) {
+    return handleApiError(error);
+  }
 }
