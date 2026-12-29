@@ -6,24 +6,34 @@
   "scripts": {
     "setup": "node scripts/setup.ts",
     "dev": "next dev --port 3001",
-    "build": "next build",
+    "build": "prisma generate && next build",
     "start": "next start --port 3001",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run --passWithNoTests"
+    "test": "vitest run --passWithNoTests",
+    "db:generate": "prisma generate",
+    "db:migrate": "prisma migrate deploy",
+    "db:seed": "prisma db seed"
   },
   "dependencies": {
+    "@prisma/adapter-pg": "7.10.1",
+    "@prisma/client": "7.10.1",
+    "dotenv": "^16.5.0",
     "next": "16.5.3",
+    "pg": "^8.16.0",
     "react": "^19.2.0",
     "react-dom": "^19.2.0"
   },
   "devDependencies": {
     "@types/node": "^22.15.0",
+    "@types/pg": "^8.15.0",
     "@types/react": "^19.2.0",
     "@types/react-dom": "^19.2.0",
     "eslint": "^9.39.5",
     "eslint-config-next": "16.5.3",
     "jiti": "^2.7.0",
+    "prisma": "7.10.1",
+    "tsx": "^4.20.0",
     "typescript": "^5.9.3",
     "vitest": "^5.1.2"
   },
