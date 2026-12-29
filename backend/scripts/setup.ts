@@ -94,6 +94,57 @@ export function assertLocalDatabaseUrl(varName: string, rawUrl: string | undefin
   }
 }
 
+const SUPABASE_EXCLUDED_CONTAINERS = [
+  "gotrue",
+  "realtime",
+  "storage-api",
+  "imgproxy",
+  "kong",
+  "mailpit",
+  "postgrest",
+  "postgres-meta",
+  "studio",
+  "edge-runtime",
+  "logflare",
+  "vector",
+  "supavisor",
+].join(",");
+
+function isDockerReady(): boolean {
+  const check = spawnSync("docker", ["info"], {
+    cwd: backendDir,
+    stdio: "ignore",
+    shell: isWindows,
+  });
+  return check.status === 0;
+}
+
+function ensureDockerRunning(): void {
+  if (isDockerReady()) {
+    return;
+  }
+
+  console.log("Docker engine is not running yet. Attempting `docker desktop start`...");
+  spawnSync("docker", ["desktop", "start"], {
+    cwd: backendDir,
+    stdio: "inherit",
+    shell: isWindows,
+  });
+
+  const deadline = Date.now() + 60_000;
+  while (Date.now() < deadline) {
+    if (isDockerReady()) {
+      return;
+    }
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 2000);
+  }
+
+  console.error(
+    "Error: Docker Desktop is not running. Start Docker Desktop, wait until its engine is ready, and re-run `pnpm --dir backend run setup`."
+  );
+  process.exit(1);
+}
+
 function main(): void {
   console.log("1. Installing backend packages with pnpm...");
   run("pnpm", ["install"], backendDir);
@@ -114,18 +165,12 @@ function main(): void {
   assertLocalDatabaseUrl("DIRECT_URL", backendEnv.DIRECT_URL);
 
   console.log("4. Checking Docker daemon and starting local Supabase...");
-  const dockerCheck = spawnSync("docker", ["info"], {
-    cwd: backendDir,
-    stdio: "ignore",
-    shell: isWindows,
-  });
-  if (dockerCheck.status !== 0) {
-    console.error(
-      "Error: Docker Desktop is not running. Start Docker Desktop, wait until its engine is ready, and re-run `pnpm --dir backend run setup`."
-    );
-    process.exit(1);
-  }
-  run("pnpm", ["dlx", "supabase", "start"], backendDir);
+  ensureDockerRunning();
+  run(
+    "pnpm",
+    ["dlx", "supabase", "start", "--exclude", SUPABASE_EXCLUDED_CONTAINERS],
+    backendDir
+  );
 
   console.log("5. Generating Prisma client and running migrations...");
   run("pnpm", ["run", "db:generate"], backendDir);
