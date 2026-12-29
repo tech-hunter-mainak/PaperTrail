@@ -6,6 +6,7 @@
   "scripts": {
     "setup": "node scripts/setup.ts",
     "dev": "next dev --port 3001",
+    "dev:all": "node scripts/dev.ts",
     "build": "prisma generate && next build",
     "start": "next start --port 3001",
     "lint": "eslint .",
