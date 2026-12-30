@@ -55,13 +55,13 @@ async function main(): Promise<void> {
   const prisma = new PrismaClient({ adapter });
 
   try {
-    await prisma.$transaction(async (tx) => {
-      await tx.orderEvent.deleteMany();
-      await tx.order.deleteMany();
+    await prisma.$transaction(
+      async (tx) => {
+        await tx.orderEvent.deleteMany();
+        await tx.order.deleteMany();
 
-      for (const item of orders) {
-        await tx.order.create({
-          data: {
+        await tx.order.createMany({
+          data: orders.map((item) => ({
             reference: item.reference.trim().toUpperCase(),
             customerName: item.customerName.trim(),
             email: item.email.trim().toLowerCase(),
@@ -72,10 +72,11 @@ async function main(): Promise<void> {
             neededBy: item.neededBy ? toUtcDate(item.neededBy) : null,
             heldFrom: item.heldFrom,
             holdReason: item.holdReason,
-          },
+          })),
         });
-      }
-    });
+      },
+      { maxWait: 15_000, timeout: 30_000 }
+    );
 
     console.log(`Seeded ${orders.length} orders.`);
   } finally {

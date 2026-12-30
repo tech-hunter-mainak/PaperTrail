@@ -229,7 +229,7 @@ export async function mutateOrderStage(params: {
       ok: true,
       order: buildOrderDetail(refreshed, params.today, duplicateCount > 1),
     };
-  });
+  }, { maxWait: 10_000, timeout: 15_000 });
 }
 
 export { buildDuplicateKey };
