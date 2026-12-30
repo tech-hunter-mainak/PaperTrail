@@ -91,16 +91,9 @@ What to ask her before building more: which orders can the team actually act on 
    - Request `https://<backend-domain>/api/orders` directly without `x-api-key` and confirm it returns `401`.
    - Open browser DevTools on the deployed `frontend` and confirm `API_KEY` never appears in client bundles or browser network requests.
 
-## Known gaps
-
-- No rate limiting on `/team/login` passcode attempts or `/` customer status lookups.
-- Shared team passcode rather than individual staff accounts (`actorName` is typed per change rather than tied to a user identity).
-- Working-day calculations count Monday to Friday and ignore public holidays.
-- The `/team` order list loads all matching orders without pagination.
-- Today's 10 does not yet separate actionable holds from externally blocked holds awaiting a future follow-up date.
-
-## The new tool: how I learned it and one thing that confused me
-
-## How I used AI: what it did, what I checked, and one thing it got wrong or I changed
-
-## What is unfinished, what I would do next, and time spent
+## To run the complete project, use:
+```
+pnpm --dir backend run setup
+pnpm --dir backend run dev:all
+pnpm --dir backend test
+```
