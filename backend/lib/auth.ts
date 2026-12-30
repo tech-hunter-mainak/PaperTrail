@@ -69,6 +69,21 @@ export async function parseJsonBody(
   }
 }
 
+function inspectConfiguredDbHost(): string | null {
+  const raw =
+    process.env.DATABASE_URL?.trim() ||
+    process.env.POSTGRES_PRISMA_URL?.trim() ||
+    process.env.POSTGRES_URL?.trim();
+  if (!raw) {
+    return null;
+  }
+  try {
+    return new URL(raw).hostname.toLowerCase();
+  } catch {
+    return "invalid-url";
+  }
+}
+
 export function handleApiError(
   error: unknown,
   options: { publicEndpoint?: boolean } = {}
@@ -84,25 +99,58 @@ export function handleApiError(
   }
 
   const rawMessage = error instanceof Error ? error.message : String(error);
+  const dbHost = inspectConfiguredDbHost();
+
+  if (!dbHost || rawMessage.includes("DATABASE_URL environment variable is not set")) {
+    return errorResponse(
+      503,
+      "DATABASE_URL_MISSING",
+      "DATABASE_URL is not set on the backend server. Add DATABASE_URL in your Vercel Backend project's Environment Variables and redeploy."
+    );
+  }
+
+  if (
+    process.env.VERCEL &&
+    (dbHost === "localhost" || dbHost === "127.0.0.1" || dbHost === "::1" || dbHost === "[::1]")
+  ) {
+    return errorResponse(
+      503,
+      "DATABASE_URL_LOCALHOST_ON_VERCEL",
+      "DATABASE_URL on Vercel points to localhost/127.0.0.1. Replace it in Vercel Backend Environment Variables with your hosted Supabase Transaction Pooler URI (port 6543) and redeploy."
+    );
+  }
+
+  if (dbHost.startsWith("db.") && dbHost.endsWith(".supabase.co")) {
+    return errorResponse(
+      503,
+      "SUPABASE_DIRECT_HOST_IPV6_ONLY",
+      `DATABASE_URL is using Supabase's direct IPv6 host (${dbHost}), which Vercel cannot reach over IPv4. Use Supabase's Transaction Pooler URI (aws-0-<region>.pooler.supabase.com:6543) instead and redeploy.`
+    );
+  }
+
+  if (
+    rawMessage.includes("does not exist in the current database") ||
+    (rawMessage.includes("relation") && rawMessage.includes("does not exist"))
+  ) {
+    return errorResponse(
+      503,
+      "DATABASE_NOT_MIGRATED",
+      "Connected to PostgreSQL, but database tables do not exist yet. Run `pnpm run db:migrate` and `ALLOW_REMOTE_SEED=true pnpm run db:seed` against your hosted Supabase database."
+    );
+  }
 
   if (
     rawMessage.includes("Can't reach database server") ||
     rawMessage.includes("ECONNREFUSED") ||
+    rawMessage.includes("ENOTFOUND") ||
+    rawMessage.includes("ETIMEDOUT") ||
     rawMessage.includes("Connection terminated") ||
-    rawMessage.includes("DATABASE_URL")
+    rawMessage.includes("certificate")
   ) {
     return errorResponse(
       503,
       "DATABASE_UNAVAILABLE",
-      "Cannot reach the PostgreSQL database. Start Docker Desktop and run `pnpm --dir backend run setup`, or update DATABASE_URL in backend/.env."
-    );
-  }
-
-  if (rawMessage.includes("does not exist in the current database")) {
-    return errorResponse(
-      503,
-      "DATABASE_NOT_MIGRATED",
-      "Database tables are missing. Run `pnpm --dir backend run db:migrate` and `pnpm --dir backend run db:seed`."
+      `Cannot connect to PostgreSQL host "${dbHost}". Check your DATABASE_URL password/host in Vercel (or start Docker Desktop locally and run \`pnpm --dir backend run setup\`).`
     );
   }
 

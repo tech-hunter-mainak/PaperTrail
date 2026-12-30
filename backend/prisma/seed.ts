@@ -4,6 +4,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient, type Service, type Stage } from "../generated/prisma/client";
+import { createPgPool, resolveDatabaseUrl } from "../lib/db";
 
 interface SeedOrderInput {
   reference: string;
@@ -33,7 +34,7 @@ function toUtcDate(isoDate: string): Date {
 }
 
 async function main(): Promise<void> {
-  const connectionString = process.env.DATABASE_URL;
+  const connectionString = resolveDatabaseUrl();
   if (!connectionString) {
     throw new Error("DATABASE_URL is not set.");
   }
@@ -49,7 +50,8 @@ async function main(): Promise<void> {
   const rawJson = fs.readFileSync(ordersPath, "utf8");
   const orders = JSON.parse(rawJson) as SeedOrderInput[];
 
-  const adapter = new PrismaPg({ connectionString });
+  const pool = createPgPool(connectionString);
+  const adapter = new PrismaPg(pool);
   const prisma = new PrismaClient({ adapter });
 
   try {
@@ -78,6 +80,7 @@ async function main(): Promise<void> {
     console.log(`Seeded ${orders.length} orders.`);
   } finally {
     await prisma.$disconnect();
+    await pool.end();
   }
 }
 
